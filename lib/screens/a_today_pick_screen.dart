@@ -125,7 +125,7 @@ class _PickLayout extends StatelessWidget {
             // 스크린 리더: "지금 상황 · 기본, 눌러서 상황 바꾸기"
             ActionChip(
               avatar: const Icon(Icons.tune_rounded, size: 18, color: NwColors.accent),
-              // ▾: 누르면 고를 수 있다는 신호 (사용자 리뷰 R2)
+              // ▾: 누르면 고를 수 있다는 신호 (사용자 리뷰: 탭 수가 목표보다 많음)
               label: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

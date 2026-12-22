@@ -211,7 +211,7 @@ class _RateSheetState extends State<RateSheet> {
                     decoration: const InputDecoration(
                       labelText: '한 줄 평가',
                       hintText: '예) 대사보다 여운이 길었어요',
-                      helperText: '2~50자', // 사용자 리뷰 R3: 최소 글자 수를 미리 보이게
+                      helperText: '2~50자', // 입력 규칙을 미리 보이게
                       border: OutlineInputBorder(),
                     ),
                     validator: RateValidators.comment,
