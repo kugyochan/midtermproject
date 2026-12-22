@@ -109,7 +109,7 @@ flutter test         # 11개 통과
 | `test/history_provider_test.dart` | 저장 성공 → 목록 맨 앞 + 알림 / 실패 → 목록 그대로 / 되돌리기 |
 | `test/rate_sheet_test.dart` (위젯) | 빈칸 저장 → 오류 문구 / 채우면 POST 1번 / 서버 실패 → 다시 시도 |
 
-사용자 리뷰 (가상 시뮬레이션 3명, 평균 약 53초 · 2.7탭): [docs/user-review.md](docs/user-review.md)
+사용자 리뷰 — 실기기 본인 테스트 25초 · 5탭 + 가상 시뮬레이션 3명(평균 약 53초 · 2.7탭): [docs/user-review.md](docs/user-review.md)
 
 ## 7. 알리기
 
