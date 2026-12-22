@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-/// json-server 응답을 화면에서 쓰기 좋게 바꾼 모델. 계산 로직은 없다.
+/// json-server 응답을 화면에서 쓰기 좋게 바꾼 모델.
 
 class Ott {
   final String name;
@@ -73,17 +73,52 @@ class Mood {
         icon = j['icon'] as String;
 }
 
+/// 내 기록 한 줄. 기말: 별점(1~5) · 한 줄 평가를 json-server에 POST로 저장한다.
 class HistoryEntry {
   final String id;
-  final String rating; // good · soso · bad
+  final String rating; // good · soso · bad (별점에서 정해짐)
   final String watchedAt;
   final TitleItem title;
+  final int? stars; // 1~5 (중간고사 시연 데이터에는 없음)
+  final String? comment; // 한 줄 평가 2~50자
+
+  HistoryEntry({
+    required this.id,
+    required this.rating,
+    required this.watchedAt,
+    required this.title,
+    this.stars,
+    this.comment,
+  });
 
   HistoryEntry.fromJson(Map<String, dynamic> j)
-      : id = j['id'] as String,
+      : id = j['id'].toString(),
         rating = j['rating'] as String,
         watchedAt = j['watchedAt'] as String,
-        title = TitleItem.fromJson(j['title'] as Map<String, dynamic>);
+        title = TitleItem.fromJson(j['title'] as Map<String, dynamic>),
+        stars = j['stars'] as int?,
+        comment = j['comment'] as String?;
+
+  /// POST /history 로 보내는 몸통. title은 _expand로 다시 붙으므로 titleId만 보낸다.
+  Map<String, dynamic> toJson() => {
+        'titleId': title.id,
+        'rating': rating,
+        'stars': stars,
+        'comment': comment,
+        'watchedAt': watchedAt,
+      };
+
+  HistoryEntry copyWith({String? id}) => HistoryEntry(
+        id: id ?? this.id,
+        rating: rating,
+        watchedAt: watchedAt,
+        title: title,
+        stars: stars,
+        comment: comment,
+      );
+
+  /// 별점 → 3단계 평가 (4~5 좋았어요 · 3 그저 그랬어요 · 1~2 별로였어요)
+  static String ratingFromStars(int stars) => stars >= 4 ? 'good' : (stars == 3 ? 'soso' : 'bad');
 }
 
 class GenreShare {

@@ -1,9 +1,10 @@
 {
   "name": "nextwatch-mock-server",
   "private": true,
-  "description": "Nextwatch 시연용 로컬 json-server (GET만 사용)",
+  "description": "Nextwatch v2 기말 — 로컬 json-server (GET + 평가 저장 POST · 되돌리기 DELETE)",
   "scripts": {
-    "start": "json-server --watch db.json --port 3000 --delay 800"
+    "start": "json-server --watch db.json --port 3000 --host 0.0.0.0 --delay 800",
+    "reset": "node -e \"require('fs').copyFileSync('db.seed.json','db.json')\""
   },
   "devDependencies": {
     "json-server": "0.17.4"

@@ -6,11 +6,11 @@ import 'c_history_screen.dart';
 import 'd_taste_report_screen.dart';
 
 /// 앱 뼈대 — TabBar 3개(오늘의 한 편 · 내 기록 · 취향 리포트).
-/// 폰: 아래 탭 / 넓은 화면: 위 탭. 탭 전환은 TabController가 맡는다(setState 없음).
+/// 폰: 아래 탭 / 넓은 화면: 위 탭. 탭 전환은 TabController가 맡는다.
+/// 화면끼리 나누는 상태(상황 · 내 기록)는 main.dart의 Provider가 들고 있다.
 class RootTabs extends StatelessWidget {
-  const RootTabs({super.key, this.initialIndex = 0, this.mood = 'default'});
+  const RootTabs({super.key, this.initialIndex = 0});
   final int initialIndex;
-  final String mood;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class RootTabs extends StatelessWidget {
             body: TabBarView(
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                TodayPickScreen(mood: mood, asTab: true),
+                const TodayPickScreen(),
                 const HistoryScreen(),
                 const TasteReportScreen(),
               ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../api/api.dart';
+import '../data/nextwatch_repository.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -18,7 +19,9 @@ class TitleDetailScreen extends StatefulWidget {
 }
 
 class _TitleDetailScreenState extends State<TitleDetailScreen> {
-  late final Future<TitleItem> _future = Api.title(widget.titleId); // GET /titles/:id
+  late Future<TitleItem> _future = _fetch(); // GET /titles/:id
+
+  Future<TitleItem> _fetch() => context.read<NextwatchRepository>().title(widget.titleId);
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,7 @@ class _TitleDetailScreenState extends State<TitleDetailScreen> {
           if (snap.hasError) {
             return ErrorView(
               message: snap.error.toString(),
-              onRetry: () => reloadWith(context, TitleDetailScreen(titleId: widget.titleId, pick: widget.pick)),
+              onRetry: () => setState(() => _future = _fetch()),
             );
           }
           return _DetailBody(item: snap.data!, pick: widget.pick);
@@ -123,7 +126,7 @@ class _DetailBody extends StatelessWidget {
         // B-8 평가하기 → F 한 줄 평가 시트
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: () => showQuickRateSheet(context, item),
+          onPressed: () => showRateSheet(context, item),
           icon: const Icon(Icons.rate_review_rounded),
           label: const Text('봤어요 · 한 줄 평가'),
         ),

@@ -1,5 +1,5 @@
 name: nextwatch
-description: "Nextwatch v2 — 내 취향을 기억하고, 오늘 볼 영화·드라마를 골라준다. (UI 시연용)"
+description: "Nextwatch v2 — 내 취향을 기억하고, 오늘 볼 영화·드라마를 골라준다."
 publish_to: 'none'
 version: 2.0.0+1
 
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.2
+  provider: ^6.1.2
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 기말: 실기기에서 맥북의 json-server(http)와 날씨 API에 접속 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="nextwatch"
+        android:label="Nextwatch"
+        android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

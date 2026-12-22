@@ -3,17 +3,6 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../theme.dart';
 
-/// 화면 다시 불러오기: setState 대신 같은 화면으로 교체한다(안내문 4장 — setState로 표시 바꾸기 감점).
-Route<T> instantRoute<T>(Widget page) => PageRouteBuilder<T>(
-      pageBuilder: (_, __, ___) => page,
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-    );
-
-void reloadWith(BuildContext context, Widget page) {
-  Navigator.of(context).pushReplacement(instantRoute(page));
-}
-
 /// 포스터 자리. 실제 포스터 이미지는 쓰지 않고 작품 색 + 제목 첫 글자로 그린다.
 class PosterBox extends StatelessWidget {
   const PosterBox({super.key, required this.item, this.width = 120, this.radius = 14});

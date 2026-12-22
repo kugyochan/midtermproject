@@ -1,58 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../api/api.dart';
+import '../data/nextwatch_repository.dart';
 import '../models/models.dart';
+import '../providers/mood_provider.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/sheets.dart';
 import '../widgets/state_views.dart';
 import 'b_title_detail_screen.dart';
-import 'root_tabs.dart';
 
 /// A 오늘의 한 편 — v2의 대표 화면.
 /// 목록 대신 "한 편 + 추천 이유"를 먼저 보여 주고, 다른 후보는 최대 2편만 더(쟁점 1).
+///
+/// 기말: 상황(mood)은 MoodProvider가 들고 있다. E 시트에서 상황을 바꾸면 이 화면이
+/// 새 Future로 다시 GET하고, 추천 카드는 AnimatedSwitcher로 부드럽게 바뀐다.
 class TodayPickScreen extends StatefulWidget {
-  const TodayPickScreen({super.key, this.mood = 'default', this.index = 0, this.asTab = false});
-  final String mood;
-  final int index; // 몇 번째 후보인지 (0 · 1 · 2)
-  final bool asTab;
+  const TodayPickScreen({super.key});
 
   @override
   State<TodayPickScreen> createState() => _TodayPickScreenState();
 }
 
 class _TodayPickScreenState extends State<TodayPickScreen> {
-  // STATE: S1 상황(mood)이 바뀌면 → A-1 상황 칩 · A-3 추천 카드 (지금은 화면을 새로 열어 GET)
-  late final Future<List<Pick>> _future = Api.picks(widget.mood);
+  String? _loadedMood;
+  late Future<List<Pick>> _future;
+  int _index = 0; // 몇 번째 후보인지 (0 · 1 · 2)
 
-  void _reload({String? mood, int? index}) {
-    final m = mood ?? widget.mood;
-    if (widget.asTab) {
-      reloadWith(context, RootTabs(initialIndex: 0, mood: m));
-    } else {
-      reloadWith(context, TodayPickScreen(mood: m, index: index ?? widget.index));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final mood = context.watch<MoodProvider>().mood;
+    if (mood != _loadedMood) {
+      _loadedMood = mood;
+      _index = 0; // 상황이 바뀌면 1번 후보부터
+      _future = context.read<NextwatchRepository>().picks(mood);
     }
   }
 
+  void _retry() => setState(() => _future = context.read<NextwatchRepository>().picks(_loadedMood!));
+
   Future<void> _chooseMood() async {
-    final picked = await showMoodSheet(context, widget.mood);
-    if (picked == null || picked == widget.mood || !mounted) return;
-    // 상황이 바뀌면 1번 후보부터 다시 — 탭 화면으로 돌아간다.
-    final nav = Navigator.of(context);
-    nav.popUntil((r) => r.isFirst);
-    nav.pushReplacement(instantRoute(RootTabs(initialIndex: 0, mood: picked)));
+    final moodProvider = context.read<MoodProvider>();
+    final picked = await showMoodSheet(context, moodProvider.mood);
+    if (picked == null) return;
+    moodProvider.select(picked); // → notifyListeners → didChangeDependencies → 새 GET
   }
 
   @override
   Widget build(BuildContext context) {
-    final body = FutureBuilder<List<Pick>>(
+    final mood = context.watch<MoodProvider>();
+    return FutureBuilder<List<Pick>>(
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const LoadingView(message: '내 기록 47편으로 오늘의 한 편을 고르는 중이에요…'); // P01
+          return const LoadingView(message: '내 기록으로 오늘의 한 편을 고르는 중이에요…'); // P01
         }
         if (snap.hasError) {
-          return ErrorView(message: snap.error.toString(), onRetry: _reload); // P09
+          return ErrorView(message: snap.error.toString(), onRetry: _retry); // P09
         }
         final picks = snap.data!;
         if (picks.isEmpty) {
@@ -61,32 +66,24 @@ class _TodayPickScreenState extends State<TodayPickScreen> {
             title: '이 상황에 맞는 추천이 아직 없어요',
             message: '기본 추천으로 다시 골라 볼까요?',
             actionLabel: '기본 추천 보기',
-            onAction: () => _reload(mood: 'default', index: 0),
+            onAction: () => context.read<MoodProvider>().select('default'),
           );
         }
-        final i = widget.index.clamp(0, picks.length - 1);
+        final i = _index.clamp(0, picks.length - 1);
+        final last = i + 1 >= picks.length;
         return _PickLayout(
           pick: picks[i],
           position: i + 1,
           total: picks.length,
-          moodLabel: _moodLabel(widget.mood),
+          moodLabel: mood.label,
+          weatherNote: mood.chosenByWeather ? mood.weather!.label : null,
           onChooseMood: _chooseMood,
-          onNext: i + 1 < picks.length
-              ? () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => TodayPickScreen(mood: widget.mood, index: i + 1)),
-                  )
-              : null,
+          onNext: () => setState(() => _index = last ? 0 : i + 1),
+          nextLabel: last ? '처음 후보로' : '다른 후보 보기',
         );
       },
     );
-
-    if (widget.asTab) return body;
-    // A' 다른 후보 — push로 쌓이므로 뒤로 가기 하면 앞 후보로 돌아간다. // P03
-    return Scaffold(appBar: AppBar(title: Text('다른 후보 ${widget.index + 1}')), body: body);
   }
-
-  static String _moodLabel(String id) =>
-      const {'default': '기본', 'short': '2시간 이내', 'light': '가볍게', 'deep': '몰입해서'}[id] ?? id;
 }
 
 class _PickLayout extends StatelessWidget {
@@ -95,15 +92,19 @@ class _PickLayout extends StatelessWidget {
     required this.position,
     required this.total,
     required this.moodLabel,
+    required this.weatherNote,
     required this.onChooseMood,
     required this.onNext,
+    required this.nextLabel,
   });
   final Pick pick;
   final int position;
   final int total;
   final String moodLabel;
+  final String? weatherNote;
   final VoidCallback onChooseMood;
-  final VoidCallback? onNext;
+  final VoidCallback onNext;
+  final String nextLabel;
 
   void _openDetail(BuildContext context) {
     Navigator.of(context).push(
@@ -116,52 +117,77 @@ class _PickLayout extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     // A-1 상황 칩 + A-2 후보 위치
-    final header = Row(
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ActionChip(
-          avatar: const Icon(Icons.tune_rounded, size: 18, color: NwColors.accent),
-          label: Text('지금 상황 · $moodLabel'),
-          onPressed: onChooseMood,
-          backgroundColor: NwColors.surfaceHigh,
-          side: BorderSide.none,
+        Row(
+          children: [
+            // 스크린 리더: "지금 상황 · 기본, 눌러서 상황 바꾸기"
+            ActionChip(
+              avatar: const Icon(Icons.tune_rounded, size: 18, color: NwColors.accent),
+              label: Text('지금 상황 · $moodLabel'),
+              tooltip: '눌러서 상황 바꾸기',
+              onPressed: onChooseMood,
+              backgroundColor: NwColors.surfaceHigh,
+              side: BorderSide.none,
+            ),
+            const Spacer(),
+            Text('후보 $position / $total', style: text.bodyMedium), // P01
+          ],
         ),
-        const Spacer(),
-        Text('후보 $position / $total', style: text.bodyMedium), // P01
+        if (weatherNote != null) ...[
+          const SizedBox(height: 8),
+          // A-8 날씨 한 줄 — 외부 API(Open-Meteo). 미리 고른 이유를 숨기지 않는다(다크패턴 없음).
+          Row(
+            children: [
+              const Icon(Icons.umbrella_rounded, size: 18, color: NwColors.textSecondary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('$weatherNote엔 이런 작품 · 날씨로 골랐어요', style: text.bodyMedium),
+              ),
+              TextButton(onPressed: onChooseMood, child: const Text('바꾸기')),
+            ],
+          ),
+        ],
       ],
     );
 
     // A-3 추천 카드 — 넓은 화면에서는 포스터를 키운다
-    Widget buildCard(double posterWidth) => InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _openDetail(context),
-          child: Ink(
-            decoration: BoxDecoration(color: NwColors.surface, borderRadius: BorderRadius.circular(20)),
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                PosterBox(item: pick.title, width: posterWidth),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('오늘 밤, 이 한 편', style: text.bodyMedium),
-                      const SizedBox(height: 4),
-                      Text(pick.title.title, style: text.headlineMedium),
-                      const SizedBox(height: 6),
-                      Text(pick.title.meta, style: text.bodyMedium),
-                      const SizedBox(height: 12),
-                      MatchBadge(percent: pick.matchPercent), // A-3a 취향 일치 // P02 · P10
-                    ],
+    Widget buildCard(double posterWidth) => Semantics(
+          button: true,
+          label: '오늘 밤 추천 ${pick.title.title}, 내 취향 일치 ${pick.matchPercent}퍼센트. 눌러서 자세히 보기',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => _openDetail(context),
+            child: Ink(
+              decoration: BoxDecoration(color: NwColors.surface, borderRadius: BorderRadius.circular(20)),
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PosterBox(item: pick.title, width: posterWidth),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('오늘 밤, 이 한 편', style: text.bodyMedium),
+                        const SizedBox(height: 4),
+                        Text(pick.title.title, style: text.headlineMedium),
+                        const SizedBox(height: 6),
+                        Text(pick.title.meta, style: text.bodyMedium),
+                        const SizedBox(height: 12),
+                        MatchBadge(percent: pick.matchPercent), // A-3a 취향 일치 // P02 · P10
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
 
-    // A-4 추천 이유 — 칩 3개 + AI 한 줄 // P01 · P08
+    // A-4 추천 이유 — 칩 3개 + 한 줄 설명 // P01 · P08
     final reasons = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -180,64 +206,69 @@ class _PickLayout extends StatelessWidget {
       ],
     );
 
-    // A-5 결정 버튼 · A-6 다른 후보 · A-7 자세히
+    // A-5 결정 버튼 · A-6 다른 후보 — 다크패턴 없음: 두 버튼을 같은 크기 · 같은 줄에 둔다.
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          onPressed: () => showWhereToWatch(context, pick.title),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('이걸로 볼래요'),
-        ),
-        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: onNext, // P03 · 마지막 후보면 비활성
-                child: Text(onNext == null ? '오늘 후보는 $total편까지' : '다른 후보 보기'),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: () => showWhereToWatch(context, pick.title),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('이걸로 볼래요'),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => _openDetail(context),
-                child: const Text('자세히 보기'),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: onNext, // P03
+                icon: const Icon(Icons.skip_next_rounded),
+                label: Text(nextLabel),
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => _openDetail(context),
+          child: const Text('자세히 보기'),
         ),
       ],
     );
 
     return LayoutBuilder(
       builder: (context, c) {
-        if (c.maxWidth >= Breakpoints.wide) {
-          // 넓은 화면: 왼쪽 카드 · 오른쪽 이유와 결정 버튼
+        final wide = c.maxWidth >= Breakpoints.wide;
+        // 카드 + 이유를 한 덩어리로 묶어 바꿀 때 함께 움직인다.
+        final changing = wide
+            ? Row(
+                key: ValueKey(pick.id),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 5, child: buildCard(200)),
+                  const SizedBox(width: 32),
+                  Expanded(flex: 4, child: reasons),
+                ],
+              )
+            : Column(
+                key: ValueKey(pick.id),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [buildCard(112), const SizedBox(height: 20), reasons],
+              );
+        final animated = PickSwitcher(child: changing);
+
+        if (wide) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(32),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
                 child: Column(
-                  children: [
-                    header,
-                    const SizedBox(height: 20),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 5, child: buildCard(200)),
-                        const SizedBox(width: 32),
-                        Expanded(
-                          flex: 4,
-                          child: Column(children: [reasons, const SizedBox(height: 28), actions]),
-                        ),
-                      ],
-                    ),
-                  ],
+                  children: [header, const SizedBox(height: 20), animated, const SizedBox(height: 28), actions],
                 ),
               ),
             ),
@@ -245,17 +276,42 @@ class _PickLayout extends StatelessWidget {
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            header,
-            const SizedBox(height: 12),
-            buildCard(112),
-            const SizedBox(height: 20),
-            reasons,
-            const SizedBox(height: 24),
-            actions,
-          ],
+          children: [header, const SizedBox(height: 12), animated, const SizedBox(height: 24), actions],
         );
       },
+    );
+  }
+}
+
+/// 추천 카드 전환 애니메이션 (AI와 함께 만듦 — docs/prompt-log.md 참고).
+///
+/// 왜 움직이나: 상황을 바꾸거나 다른 후보를 누르면 "추천이 바뀌었다"는 것을 눈으로 알려 주려고.
+/// 페이드 + 오른쪽에서 살짝 밀려 들어오기(24px). 기기에서 "동작 줄이기"가 켜져 있으면 움직이지 않는다.
+class PickSwitcher extends StatelessWidget {
+  const PickSwitcher({super.key, required this.child});
+  final Widget child;
+
+  static const duration = Duration(milliseconds: 320);
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(animation),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

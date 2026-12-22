@@ -1,32 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../api/api.dart';
+import '../data/nextwatch_repository.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/state_views.dart';
+import '../providers/history_provider.dart';
 import 'b_title_detail_screen.dart';
-import 'root_tabs.dart';
 
 /// C 내 기록 — 안쪽 TabBar(봤어요 · 보고 싶어요).
+/// 기말: "봤어요" 목록은 HistoryProvider가 들고 있어서, F에서 평가를 저장하면 바로 맨 위에 나타난다.
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const DefaultTabController(
+    // 바깥(주 메뉴) 탭 컨트롤러 — 빈 상태 버튼이 "오늘의 한 편" 탭으로 보낼 때 쓴다.
+    final root = DefaultTabController.maybeOf(context);
+    void goToday() => root?.animateTo(0);
+    return DefaultTabController(
       length: 2,
       child: Column(
         children: [
           // C-1 기록 탭
-          TabBar(
+          const TabBar(
             indicatorColor: NwColors.accent,
             labelColor: NwColors.textPrimary,
             unselectedLabelColor: NwColors.textSecondary,
             tabs: [Tab(text: '봤어요'), Tab(text: '보고 싶어요')],
           ),
           Expanded(
-            child: TabBarView(children: [_WatchedList(), _Watchlist()]),
+            child: TabBarView(children: [_WatchedList(onGoToday: goToday), _Watchlist(onGoToday: goToday)]),
           ),
         ],
       ),
@@ -35,44 +40,46 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class _WatchedList extends StatefulWidget {
-  const _WatchedList();
+  const _WatchedList({required this.onGoToday});
+  final VoidCallback onGoToday;
 
   @override
   State<_WatchedList> createState() => _WatchedListState();
 }
 
 class _WatchedListState extends State<_WatchedList> {
-  // STATE: S3 기록 목록이 바뀌면(평가 추가) → C-2 기록 카드 목록 · C-3 기록 요약
-  late final Future<List<HistoryEntry>> _future = Api.history();
+  // FutureBuilder는 "처음 불러오기"의 로딩 · 오류만 맡고, 목록은 Provider에서 읽는다.
+  late Future<void> _future = context.read<HistoryProvider>().ensureLoaded();
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<HistoryEntry>>(
+    final history = context.watch<HistoryProvider>();
+    return FutureBuilder<void>(
       future: _future,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
+        if (snap.connectionState != ConnectionState.done && !history.loaded) {
           return const LoadingView(message: '내 기록을 불러오는 중이에요…');
         }
-        if (snap.hasError) {
+        if (snap.hasError && !history.loaded) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => reloadWith(context, const RootTabs(initialIndex: 1)),
+            onRetry: () => setState(() => _future = history.reload()),
           );
         }
-        final items = snap.data!;
+        final items = history.entries;
         if (items.isEmpty) {
           return EmptyView(
             icon: Icons.history_rounded,
             title: '아직 기록이 없어요',
             message: '본 작품에 한 줄 평가를 남기면 추천이 정확해져요.',
             actionLabel: '오늘의 한 편 보러 가기',
-            onAction: () => reloadWith(context, const RootTabs(initialIndex: 0)),
+            onAction: widget.onGoToday,
           );
         }
         return LayoutBuilder(
           builder: (context, c) {
             final columns = c.maxWidth >= 1200 ? 3 : (c.maxWidth >= Breakpoints.wide ? 2 : 1);
-            final good = items.where((e) => e.rating == 'good').length;
+            final good = history.goodCount;
             return CustomScrollView(
               slivers: [
                 // C-3 기록 요약 (표시만, 계산 로직 아님: 받은 목록의 개수)
@@ -91,12 +98,13 @@ class _WatchedListState extends State<_WatchedList> {
                   sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
-                      mainAxisExtent: 112,
+                      mainAxisExtent: 128,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
                     ),
                     itemCount: items.length,
-                    itemBuilder: (context, i) => _HistoryCard(entry: items[i]),
+                    // key: 새 기록이 맨 위에 들어올 때 카드가 섞이지 않게
+                    itemBuilder: (context, i) => _HistoryCard(key: ValueKey(items[i].id), entry: items[i]),
                   ),
                 ),
               ],
@@ -109,7 +117,7 @@ class _WatchedListState extends State<_WatchedList> {
 }
 
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.entry});
+  const _HistoryCard({super.key, required this.entry});
   final HistoryEntry entry;
 
   @override
@@ -136,7 +144,19 @@ class _HistoryCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text('${entry.watchedAt} · ${entry.title.type}', style: text.bodyMedium),
                   const SizedBox(height: 6),
-                  RatingBadge(rating: entry.rating), // C-2a 한 줄 평가 // P06
+                  Row(
+                    children: [
+                      RatingBadge(rating: entry.rating), // C-2a 한 줄 평가 // P06
+                      if (entry.stars != null) ...[
+                        const SizedBox(width: 8),
+                        Text('★' * entry.stars!, style: const TextStyle(color: NwColors.accent)),
+                      ],
+                    ],
+                  ),
+                  if (entry.comment != null) ...[
+                    const SizedBox(height: 4),
+                    Text('“${entry.comment}”', style: text.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
                 ],
               ),
             ),
@@ -148,14 +168,17 @@ class _HistoryCard extends StatelessWidget {
 }
 
 class _Watchlist extends StatefulWidget {
-  const _Watchlist();
+  const _Watchlist({required this.onGoToday});
+  final VoidCallback onGoToday;
 
   @override
   State<_Watchlist> createState() => _WatchlistState();
 }
 
 class _WatchlistState extends State<_Watchlist> {
-  late final Future<List<TitleItem>> _future = Api.watchlist();
+  late Future<List<TitleItem>> _future = _fetch();
+
+  Future<List<TitleItem>> _fetch() => context.read<NextwatchRepository>().watchlist();
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +191,7 @@ class _WatchlistState extends State<_Watchlist> {
         if (snap.hasError) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => reloadWith(context, const RootTabs(initialIndex: 1)),
+            onRetry: () => setState(() => _future = _fetch()),
           );
         }
         final items = snap.data!;
@@ -179,7 +202,7 @@ class _WatchlistState extends State<_Watchlist> {
             title: '아직 보고 싶은 작품이 없어요',
             message: '고르기 어렵다면, 오늘의 한 편부터 시작해 보세요.',
             actionLabel: '오늘의 한 편 보러 가기',
-            onAction: () => reloadWith(context, const RootTabs(initialIndex: 0)),
+            onAction: widget.onGoToday,
           );
         }
         return ListView(

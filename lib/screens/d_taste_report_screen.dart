@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../api/api.dart';
+import '../data/nextwatch_repository.dart';
 import '../models/models.dart';
+import '../providers/history_provider.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
 import '../widgets/state_views.dart';
-import 'root_tabs.dart';
 
 /// D 취향 리포트 — 추천이 "왜" 그렇게 나오는지 보여 주는 화면. // P01 · P10
 class TasteReportScreen extends StatefulWidget {
@@ -16,8 +16,16 @@ class TasteReportScreen extends StatefulWidget {
 }
 
 class _TasteReportScreenState extends State<TasteReportScreen> {
-  // STATE: S4 취향 분석 결과가 바뀌면(새 평가) → D-1 AI 취향 요약 · D-2 장르 막대 · D-3 키워드
-  late final Future<TasteReport> _future = Api.taste();
+  late Future<TasteReport> _future = _fetch();
+
+  Future<TasteReport> _fetch() => context.read<NextwatchRepository>().taste();
+
+  @override
+  void initState() {
+    super.initState();
+    // D-0 "방금 남긴 평가"는 HistoryProvider에서 읽는다. 실패해도 리포트는 그대로 보인다.
+    context.read<HistoryProvider>().ensureLoaded().catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class _TasteReportScreenState extends State<TasteReportScreen> {
         if (snap.hasError) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => reloadWith(context, const RootTabs(initialIndex: 2)),
+            onRetry: () => setState(() => _future = _fetch()),
           );
         }
         final r = snap.data!;
@@ -40,7 +48,7 @@ class _TasteReportScreenState extends State<TasteReportScreen> {
             title: '아직 취향을 알 수 없어요',
             message: '3편 이상 평가하면 리포트가 만들어져요.',
             actionLabel: '오늘의 한 편 보러 가기',
-            onAction: () => reloadWith(context, const RootTabs(initialIndex: 0)),
+            onAction: () => DefaultTabController.of(context).animateTo(0),
           );
         }
         return _ReportBody(report: r);
@@ -71,11 +79,35 @@ class _ReportBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // Provider: F에서 평가를 저장하면 이 숫자와 D-0 카드가 바로 바뀐다.
+    final history = context.watch<HistoryProvider>();
+    final mine = history.myRatings;
+
+    // D-0 방금 남긴 평가 — 내 평가가 리포트에 반영된다는 것을 보여 준다. // P01
+    final recent = _section(
+      context,
+      '내가 남긴 평가 ${mine.length}편',
+      mine.isEmpty
+          ? Text('아직 앱에서 남긴 평가가 없어요. 작품을 다 보고 "평가하기"를 누르면 여기에 바로 보여요.', style: text.bodyMedium)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('평균 별점 ${history.averageStars!.toStringAsFixed(1)} / 5', style: text.bodyLarge),
+                const SizedBox(height: 8),
+                for (final e in mine.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('${'★' * e.stars!} ${e.title.title} · “${e.comment}”',
+                        style: text.bodyMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+            ),
+    );
 
     // D-1 AI 취향 요약
     final summary = _section(
       context,
-      '기록 ${report.basedOn}편으로 본 내 취향',
+      '기록 ${report.basedOn + mine.length}편으로 본 내 취향',
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -164,7 +196,10 @@ class _ReportBody extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    recent,
+                    const SizedBox(height: 16),
                     summary,
                     const SizedBox(height: 16),
                     Row(
@@ -181,7 +216,7 @@ class _ReportBody extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    SizedBox(width: 400, child: cta),
+                    Center(child: SizedBox(width: 400, child: cta)),
                   ],
                 ),
               ),
@@ -191,6 +226,8 @@ class _ReportBody extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            recent,
+            const SizedBox(height: 12),
             summary,
             const SizedBox(height: 12),
             genres,
