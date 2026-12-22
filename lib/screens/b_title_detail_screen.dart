@@ -46,7 +46,7 @@ class _TitleDetailScreenState extends State<TitleDetailScreen> {
           if (snap.hasError) {
             return ErrorView(
               message: snap.error.toString(),
-              onRetry: () => setState(() => _future = _fetch()),
+              onRetry: () => setState(() { _future = _fetch(); }),
             );
           }
           return _DetailBody(item: snap.data!, pick: widget.pick);

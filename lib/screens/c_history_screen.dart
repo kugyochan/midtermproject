@@ -63,7 +63,7 @@ class _WatchedListState extends State<_WatchedList> {
         if (snap.hasError && !history.loaded) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => setState(() => _future = history.reload()),
+            onRetry: () => setState(() { _future = history.reload(); }),
           );
         }
         final items = history.entries;
@@ -191,7 +191,7 @@ class _WatchlistState extends State<_Watchlist> {
         if (snap.hasError) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => setState(() => _future = _fetch()),
+            onRetry: () => setState(() { _future = _fetch(); }),
           );
         }
         final items = snap.data!;

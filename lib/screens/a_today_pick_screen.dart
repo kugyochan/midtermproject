@@ -38,7 +38,7 @@ class _TodayPickScreenState extends State<TodayPickScreen> {
     }
   }
 
-  void _retry() => setState(() => _future = context.read<NextwatchRepository>().picks(_loadedMood!));
+  void _retry() => setState(() { _future = context.read<NextwatchRepository>().picks(_loadedMood!); });
 
   Future<void> _chooseMood() async {
     final moodProvider = context.read<MoodProvider>();

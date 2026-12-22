@@ -38,7 +38,7 @@ class _TasteReportScreenState extends State<TasteReportScreen> {
         if (snap.hasError) {
           return ErrorView(
             message: snap.error.toString(),
-            onRetry: () => setState(() => _future = _fetch()),
+            onRetry: () => setState(() { _future = _fetch(); }),
           );
         }
         final r = snap.data!;
