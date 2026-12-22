@@ -1,0 +1,13 @@
+# progress — 빌드가 성공할 때마다 한 줄
+
+> 규칙: `flutter analyze` · `flutter test` · 빌드 OK → 커밋 (무엇 · 왜 · AI 사용) → 여기에 한 줄.
+
+| 날짜 | 커밋 | 무엇 | 확인 | AI 사용 |
+|---|---|---|---|---|
+| 10/29 | Nextwatch v2 | 중간고사 UI 프로토타입 (GET만) | analyze 0 | prompt-log #1–14 |
+| 12/20 | docs: 기말 정의서 | goal.md · menu.md · AGENTS.md 기말 규칙 | — | #15 |
+| 12/20 | feat: Provider · POST · Form · 애니메이션 · 날씨 | Repository + MoodProvider · HistoryProvider, F 평가 Form 검증 + POST/DELETE, 추천 카드 AnimatedSwitcher(동작 줄이기 대응), Open-Meteo, 접근성 라벨, 실기기 네트워크 설정 | analyze (오류 0) · test 11 통과 · build web OK | #16–23 |
+| 12/20 | docs: 구조도 · 데이터 흐름 · README | architecture.md · store.md · portfolio.md · 화면 캡처 | — | #24 |
+| 12/ | | 실기기 설치 (기기: ) | 실기기 실행 OK | — |
+| 12/ | | 사용자 리뷰 R1–R3 기록 | — | — |
+| 12/ | v2.0 태그 | 최종 제출 | analyze · test · build OK | — |

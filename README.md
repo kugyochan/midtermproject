@@ -1,93 +1,129 @@
 # Nextwatch v2
 
-> 내 취향을 기억하고, 오늘 볼 영화·드라마를 골라준다
+> 고민 30분 대신, 오늘 밤 한 편 — 추천 이유를 보고 2탭 만에 볼 작품을 정한다
 
-GAI3008-01 응용모바일프로그래밍 중간 프로젝트 · UI 시연용 Flutter 앱 (실제 저장 · 로그인 · 결제 · 추천 계산 없음)
+GAI3008-01 응용모바일프로그래밍 · 2026-2 **기말 프로젝트** (개인) · 중간고사 UI 프로토타입을 **실제로 도는 Flutter 앱**으로 키웠습니다.
+Flutter · Dart · Provider · json-server · Open-Meteo (Firebase 없음)
 
----
-
-## 1. 앱 소개
-
-| 칸 | 내용 |
+| 문서 | 내용 |
 |---|---|
-| **앱 이름** | Nextwatch v2 |
-| **부제** | 내 취향을 기억하고, 오늘 볼 영화·드라마를 골라준다 |
-| **카테고리** | 엔터테인먼트 |
-| **대상 사용자 / 사용 상황** | 볼 작품은 많은데 뭘 볼지 고르다 시간을 다 쓰는 OTT 이용자 — 평일 밤 11시, 침대에서 아이폰으로 "한 편만 보고 자고 싶을 때" |
-| **설명** | 1. 본 영화 · 드라마를 한 줄로 평가해 두면, 취향을 분석해 오늘 볼 작품을 골라 준다. 2. 유사 앱(키노라이츠)은 랭킹 · 목록이 많아 후보를 직접 비교하다 지친다(리뷰 #15 · 저니 감정 최저점 "비교하기"). 3. v2는 목록 대신 **한 편 + 추천 이유**를 먼저 보여 줘, 2탭 만에 결정하게 한다. |
-| **평가 및 리뷰** (유사 앱 키노라이츠) | App Store ★4.3 (548개) · Google Play ★3.3 (약 1,200개) — 대표 리뷰 #12 "반응 개느림. 뭐하나 터치해서 넘어가고 볼라면 한참 기달려야되고" (2024-08-10) |
-
-### 스크린샷
-
-| v1 현행 (키노라이츠) | v2 화면 A · 오늘의 한 편 | v2 화면 B · 작품 상세 | v2 화면 C · 내 기록 | v2 넓은 화면 |
-|---|---|---|---|---|
-| (아이폰 캡처 넣기) | <img src="docs/images/a_home.png" width="160"> | <img src="docs/images/b_detail.png" width="160"> | <img src="docs/images/c_history.png" width="160"> | <img src="docs/images/w_home.png" width="320"> |
-
-### 새로운 기능 (v2에서 바뀐 것)
-
-| P번호 | 바뀐 것 (화면 · 요소 번호) | 근거 (리뷰 · 원칙) |
-|---|---|---|
-| P08 · P03 | A 오늘의 한 편 — 첫 화면에 한 편(A-3) + 다른 후보 최대 3편(A-6) | #15 · 저니 3단계 · 셀프 논증 쟁점 1 |
-| P01 · P02 | 추천 이유 칩 3개(A-4) + "내 취향 일치 %" 이름과 설명(A-3a) | #1 "별점이랑 신호등이 어떻게 구분되는지" · 쟁점 2 · 3 |
-| P09 · P01 | 로딩 문구와 "다시 시도"가 있는 오류 화면(공통) | #2 · #12 "반응 개느림" · 쟁점 5 |
+| [docs/goal.md](docs/goal.md) | 기말 정의서 — 문제 · 화면 5개 · 기술 계획 · 다크패턴 없는 설계 |
+| [docs/architecture.md](docs/architecture.md) | 시스템 아키텍처 그림 · 데이터 흐름 뷰 · 상태 목록 |
+| [docs/menu.md](docs/menu.md) | 자유 확장 메뉴 3줄 |
+| [docs/user-review.md](docs/user-review.md) | 실기기 사용자 리뷰 기록 |
+| [docs/store.md](docs/store.md) | 스토어 페이지 (이름 · 부제 · 설명 · 스크린샷 3장) |
+| [docs/portfolio.md](docs/portfolio.md) | 포트폴리오 한 장 |
+| [docs/progress.md](docs/progress.md) | 빌드 성공 커밋 기록 |
+| [docs/prompt-log.md](docs/prompt-log.md) | AI 사용 기록 (수용 · 수정 · 폐기) |
+| [AGENTS.md](AGENTS.md) | AI 도구 작업 규칙 |
 
 ---
 
-## 2. 실행 방법
+## 1. 문제 정의
+
+**평일 밤 OTT 이용자가 볼 작품을 고르다 지치는 순간을, 추천 이유와 함께 한 편을 먼저 보여 줘 2탭 안에 결정하는 순간으로 바꾼다.**
+
+- 근거: 키노라이츠 리뷰 #12 "뭐하나 터치해서 넘어가고 볼라면 한참 기달려야되고" · 저니맵 최저점 3단계 "비교하기"(감정 −2)
+- 성공 기준: "이걸로 볼래요"까지 탭 약 8 → 2, 결정까지 1분 안 (실기기 사용자 리뷰로 확인)
+
+## 2. 화면 흐름 (5개, 모두 동작)
+
+| A 오늘의 한 편 | E 상황 고르기 | G 어디서 볼까 | F 한 줄 평가 | C 내 기록 |
+|---|---|---|---|---|
+| <img src="docs/images/final/a_light.png" width="150"> | <img src="docs/images/final/e_mood.png" width="150"> | <img src="docs/images/final/g_where.png" width="150"> | <img src="docs/images/final/f_filled.png" width="150"> | <img src="docs/images/final/c_history_new.png" width="150"> |
+| GET /picks · 카드 전환 애니메이션 | MoodProvider | GET /titles/:id | Form 검증 · POST /history | HistoryProvider · 바로 반영 |
+
+| 비 오는 밤 (날씨 API) | 입력 검증 오류 | 저장 + 되돌리기 | B 작품 상세 | D 취향 리포트 |
+|---|---|---|---|---|
+| <img src="docs/images/final/a_weather.png" width="150"> | <img src="docs/images/final/f_errors.png" width="150"> | <img src="docs/images/final/f_saved.png" width="150"> | <img src="docs/images/final/b_detail.png" width="150"> | <img src="docs/images/final/d_taste.png" width="150"> |
+
+**가장 중요한 한 장면:** 상황을 "가볍게"로 바꾸면 추천 카드가 부드럽게 바뀌고 → "이걸로 볼래요" → "다 봤어요 · 평가하기" → 별 5개 + 한 줄 → 저장하면 **내 기록 맨 위와 취향 리포트에 바로** 나타난다.
+
+## 3. 최소 기술
+
+| 기술 | 어디에 | 코드 |
+|---|---|---|
+| Future · async/await | json-server GET · POST · DELETE를 기다림 | `lib/data/nextwatch_repository.dart` |
+| Stateless · Stateful | 카드 · 별점 줄 = Stateless / A 후보 번호 · F 저장 중 · 오류 = Stateful | `lib/screens/`, `lib/widgets/sheets.dart` |
+| Form · 입력 검증 | 별점 1~5 필수 · 한 줄 2~50자 | `RateValidators`, `RateSheet` |
+| FutureBuilder | 로딩 · 오류(다시 시도) · 빈 상태 · 데이터 | A · B · C · D · E |
+| Provider | MoodProvider(E → A) · HistoryProvider(F → C · D) | `lib/providers/` |
+| json-server | `/picks` `/titles` `/moods` `/history`(GET · POST · DELETE) `/taste` | `mock_server/` |
+| 외부 API | Open-Meteo 날씨 (키 없음) — 비 · 추위면 "몰입해서" | `lib/data/weather_service.dart` |
+| 애니메이션 | 추천 카드 `AnimatedSwitcher` 페이드 + 슬라이드, 동작 줄이기면 끔 | `PickSwitcher` |
+
+## 4. 설계
+
+```
+화면 (A · B · C · D · E · F · G)
+   ↓ context.watch / read
+Provider (MoodProvider · HistoryProvider)
+   ↓
+Repository (async/await · http)          WeatherService → Open-Meteo
+   ↓
+json-server (mock_server/db.json)
+```
+
+그림과 데이터 흐름(평가 하나 따라가기)은 [docs/architecture.md](docs/architecture.md).
+
+## 5. 실행 방법
 
 필요한 것: Flutter 3.x, Node.js 18 이상
 
 ```bash
-# 1) 시연용 서버 (터미널 1)
+# 1) 서버 (터미널 1)
 cd mock_server
 npm install
-npm start            # http://localhost:3000 · 응답 0.8초 지연(로딩 화면을 보이게)
+npm start              # http://localhost:3000 · 같은 Wi-Fi에서도 접속 가능(--host 0.0.0.0)
+npm run reset          # 시연 전: 저장된 평가를 지우고 처음 데이터로 (db.seed.json → db.json)
 
-# 2) 앱 (터미널 2, 저장소 맨 위 폴더에서)
+# 2) 앱 (터미널 2, 저장소 맨 위 폴더)
 flutter pub get
-flutter run -d chrome     # 또는 -d macos
+flutter run -d chrome          # 또는 -d macos
 ```
 
-- 안드로이드 에뮬레이터는 자동으로 `http://10.0.2.2:3000`을 씁니다. 다른 주소는 `--dart-define=API_BASE=http://주소:3000`.
-- **오류 상태 보기:** 터미널 1에서 서버를 끄고(Ctrl+C) 앱에서 탭을 옮기거나 "다시 시도"를 누릅니다.
-- **빈 상태 보기:** 내 기록 → "보고 싶어요" 탭 (db.json의 `watchlist`가 빈 배열).
-- **넓은 화면 보기:** 크롬 창 너비를 840px 이상으로 늘립니다.
+### 실기기 (같은 Wi-Fi)
 
-### 데모 영상 (1분)
+1. 맥북 IP 확인: `ipconfig getifaddr en0` (예: 192.168.0.12)
+2. 폰을 USB로 연결 → `flutter devices`로 보이는지 확인
+3. `flutter run -d <기기> --dart-define=API_BASE=http://192.168.0.12:3000`
+   - iPhone: Xcode에서 Runner → Signing & Capabilities → Team(본인 Apple ID) 선택, 폰에서 설정 → 일반 → VPN 및 기기 관리 → 개발자 신뢰. "로컬 네트워크" 접근 허용.
+   - Android: 개발자 옵션 → USB 디버깅 켜기
+4. macOS 방화벽 창이 뜨면 node 허용
 
-- 링크: (업로드 후 여기에 넣기)
+- 안드로이드 에뮬레이터는 자동으로 `http://10.0.2.2:3000`.
+- **오류 상태 보기:** 서버를 끄고(Ctrl+C) "다시 시도" 또는 평가 저장 → 시트 안 오류 + 다시 시도.
+- **빈 상태 보기:** 내 기록 → "보고 싶어요".
+- **동작 줄이기:** iPhone 설정 → 손쉬운 사용 → 동작 → 동작 줄이기 / Android 설정 → 접근성 → 애니메이션 삭제.
 
-## 3. 화면 목록
+## 6. 검증
 
-| 화면 | 비즈니스 명칭 | 이동 방식 | 파일 |
-|---|---|---|---|
-| T | 주 메뉴 탭 | TabBar | lib/screens/root_tabs.dart |
-| A | 오늘의 한 편 | 탭 · Navigator push(다른 후보) | lib/screens/a_today_pick_screen.dart |
-| B | 작품 상세 | Navigator push | lib/screens/b_title_detail_screen.dart |
-| C | 내 기록 | 탭 + 안쪽 TabBar | lib/screens/c_history_screen.dart |
-| D | 취향 리포트 | 탭 | lib/screens/d_taste_report_screen.dart |
-| E | 상황 고르기 시트 | showModalBottomSheet | lib/widgets/sheets.dart |
-| F | 한 줄 평가 시트 | showModalBottomSheet | lib/widgets/sheets.dart |
-| G | 어디서 볼까 다이얼로그 | showDialog | lib/widgets/sheets.dart |
+```bash
+flutter analyze      # 오류 · 경고 0
+flutter test         # 11개 통과
+```
 
-## 4. json-server GET 목록
-
-| 요청 | 쓰는 화면 |
+| 테스트 | 확인하는 것 |
 |---|---|
-| `GET /picks?mood={id}&_sort=rank&_order=asc&_expand=title` | A 오늘의 한 편 |
-| `GET /titles/{id}` | B 작품 상세 |
-| `GET /moods` | E 상황 고르기 시트 |
-| `GET /history?_expand=title&_sort=watchedAt&_order=desc` | C 내 기록 · 봤어요 |
-| `GET /watchlist?_expand=title` | C 내 기록 · 보고 싶어요 (빈 상태) |
-| `GET /taste` | D 취향 리포트 |
+| `test/validators_test.dart` | 별점 1~5 필수, 한 줄 2~50자, 별점 → 3단계 |
+| `test/history_provider_test.dart` | 저장 성공 → 목록 맨 앞 + 알림 / 실패 → 목록 그대로 / 되돌리기 |
+| `test/rate_sheet_test.dart` (위젯) | 빈칸 저장 → 오류 문구 / 채우면 POST 1번 / 서버 실패 → 다시 시도 |
 
-POST · PUT · DELETE는 쓰지 않습니다. 추천 결과는 db.json에 미리 정해 둔 임의 결과이며, OTT 제공 정보도 시연용입니다.
+실기기 사용자 리뷰: [docs/user-review.md](docs/user-review.md)
 
-## 5. 문서 (docs/)
+## 7. 알리기
 
-- [기획.md](docs/기획.md) — 현행 분석 · 사업 요약 · 저니 · 피쉬본/5 Why · 화면 흐름 · 상태관리 포인트
-- [디자인가이드.md](docs/디자인가이드.md) — 색 · 글자 · 적응형 · 화면별 요소 분석표와 가이드 글
-- [원칙카드.md](docs/원칙카드.md) — P01–P10
-- [prompt-log.md](docs/prompt-log.md) — AI에게 맡긴 일과 판단
-- [셀프논증.md](docs/셀프논증.md) — 쟁점 5개
-- [자가평가.md](docs/자가평가.md)
+- 스토어 페이지: [docs/store.md](docs/store.md) · 이미지 `docs/store/store_1~3.png`
+- 발표 영상 (6분 이내, 일부 공개): (YouTube 링크 넣기)
+- 발표 자료: `docs/발표자료_기말.pdf`
+
+## 8. 중간고사 → 기말
+
+| | 중간고사 (10/29) | 기말 (v2.0) |
+|---|---|---|
+| 데이터 | GET만 | GET + **POST · DELETE** (평가 저장 · 되돌리기) |
+| 상태 | setState 금지, 화면 다시 열기 | **Provider**로 화면끼리 공유 |
+| 평가 | 3단계 버튼 → 스낵바만 | **Form** 별점 + 한 줄, 검증, 저장 |
+| 움직임 | 없음 | 추천 카드 전환 (AI 협업, 동작 줄이기 대응) |
+| 외부 | 없음 | 날씨 API |
+| 검증 | analyze | analyze + **테스트 11개** + 실기기 리뷰 |
