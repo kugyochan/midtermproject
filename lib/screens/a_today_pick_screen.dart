@@ -125,7 +125,15 @@ class _PickLayout extends StatelessWidget {
             // 스크린 리더: "지금 상황 · 기본, 눌러서 상황 바꾸기"
             ActionChip(
               avatar: const Icon(Icons.tune_rounded, size: 18, color: NwColors.accent),
-              label: Text('지금 상황 · $moodLabel'),
+              // ▾: 누르면 고를 수 있다는 신호 (사용자 리뷰 R2)
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('지금 상황 · $moodLabel'),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.expand_more_rounded, size: 18, color: NwColors.textSecondary),
+                ],
+              ),
               tooltip: '눌러서 상황 바꾸기',
               onPressed: onChooseMood,
               backgroundColor: NwColors.surfaceHigh,
