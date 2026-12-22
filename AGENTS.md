@@ -1,36 +1,40 @@
-# AGENTS.md — GAI3008 중간고사: UI 프로토타입 전용 규칙
+# AGENTS.md — GAI3008 기말: Nextwatch v2 작업 규칙
+
+이 파일은 Claude Code · Cursor · Copilot 같은 AI 도구가 함께 읽는다. 기준 문서: 기말 가이드 v2.3 (12/3), `docs/goal.md`.
 
 ## 목적
-이 프로젝트는 실제 앱 v2의 **UI 프로토타입**이다. 보이기는 동작하는 것처럼, 실제 동작은 구현하지 않는다.
-기준 문서: 중간고사 안내문 5장(허용과 감점). 이 파일은 Claude Code · Cursor · Copilot이 함께 읽는다.
+중간고사 UI 프로토타입을 **실제로 도는 Flutter 앱**으로 만든다. 개인 프로젝트이고, 모든 커밋은 본인(찬)이 본인 이름으로 남긴다. AI가 만든 코드는 사람이 읽고 판단한 뒤 커밋한다.
 
-## 반드시 지킬 것 (MUST)
-- 화면 전환은 3방식만 쓴다: 쌓기 `Navigator.push`/`pop` · 옆으로 `TabBar`/`NavigationBar` · 덮기 `showModalBottomSheet`/`showDialog`.
-- 데이터는 (1) 하드코딩 상수 또는 (2) 로컬 json-server(`mock_server/`, `http://localhost:3000` · Android 에뮬레이터 `http://10.0.2.2:3000`)의 **GET**만 쓴다. 요청은 `lib/api.dart`에만 둔다.
-- 화면 안 표시 변화(탭 선택, 펼치기, 가짜 검색 결과)는 `StatefulWidget` + `setState`만 쓴다.
-- GET을 쓰는 화면은 **로딩 / 오류 / 빈 상태** 3가지를 모두 그린다(`FutureBuilder` + `lib/widgets.dart`의 `LoadingView` · `ErrorView` · `EmptyView`).
-- 레이아웃은 `LayoutBuilder` 또는 `MediaQuery.sizeOf`로 **창 너비** 기준 분기한다(기기 종류로 분기하지 않는다, 화면 방향 고정 금지).
-- 위젯·클래스 이름은 기획서의 "비즈니스 명칭"과 맞춘다. 기획서(`docs/디자인가이드.md`)에 없는 화면은 만들지 않는다.
-- 버튼이 실제 동작을 해야 하는 자리(결제, 로그인, 저장)는 **가짜 결과 화면 또는 SnackBar**로만 응답한다.
-
-## 하지 말 것 (MUST NOT) — 구현 시 감점
-- `http.post` / `put` / `patch` / `delete` 호출 금지.
-- 로그인·회원가입·결제·인증 로직 금지 (Firebase Auth 등 포함).
-- `shared_preferences`, `sqflite`, `hive`, 파일 쓰기 등 **영구 저장 금지**.
-- `provider`, `riverpod`, `flutter_bloc`, `get`, `mobx` 등 **상태관리 패키지 추가 금지**.
-- 실제 계산·추천 알고리즘·실시간 처리(WebSocket, Stream 구독) 금지.
-- 외부 유료 API, LLM API 호출, 실제 개인정보 사용 금지. AI 기능은 **미리 쓴 가짜 응답**으로 보여 준다.
-- `pubspec.yaml`에 패키지를 추가하기 전에 반드시 이유를 말하고 사람에게 확인받는다. (지금 추가 패키지는 `http` 하나)
-
-## 작업 방식
-- 한 번에 화면 하나만 만든다. 만들기 전에 그 화면의 위젯 트리(요소 번호 · 위젯명 · 비즈니스 명칭)를 먼저 보여 준다.
-- 상태가 바뀌는 지점은 구현하지 말고 코드 주석으로 표시한다: `// STATE: <데이터> → <보여질 위젯>`
-- 화면 파일 맨 위 **디자인 가이드 대응표** 주석(번호 · 위젯명 · 비즈니스 명칭 · 원칙)을 `docs/디자인가이드.md`와 같게 유지한다.
-- 원칙을 보여 주는 위젯 줄 끝에 요소 번호와 원칙 번호를 단다: `// A-5 P09`. 커밋 메시지는 `p09: …`로 시작한다.
-- 끝나면 `flutter analyze`가 0 issues인지 확인한다.
-
-## 제출 전 자가 점검 (사람이 실행 — 규칙 파일은 참고 문맥이지 차단 장치가 아니다)
-```bash
-grep -rnE "http\.(post|put|patch|delete)|SharedPreferences|sqflite|hive|FirebaseAuth|ChangeNotifierProvider|Riverpod|BlocProvider" lib/ pubspec.yaml
+## 구조 (지킬 것)
 ```
-결과가 비어 있어야 한다. 걸린 줄은 지운다(안내문 8장: "AI가 실제 동작을 넣었다면 지워야 감점이 없다").
+lib/screens · lib/widgets   화면 — http를 직접 부르지 않는다
+lib/providers               Provider(ChangeNotifier) — 화면끼리 나누는 상태
+lib/data                    Repository · WeatherService — 요청은 여기에서만
+lib/models                  JSON ↔ 모델
+mock_server/                json-server (db.json, 시연 전 npm run reset)
+test/                       단위 · 위젯 테스트 (가짜 Repository 사용)
+```
+
+## 반드시 (MUST)
+- 서버 요청은 `NextwatchRepository`에만 둔다. 모든 요청은 async/await + timeout, 실패는 `ApiException`.
+- 여러 화면이 같이 쓰는 상태는 Provider에 둔다(MoodProvider · HistoryProvider). 한 화면 안의 작은 상태는 StatefulWidget + setState.
+- 서버를 기다리는 화면은 로딩 · 오류(다시 시도) · 빈 상태 · 데이터 4상태를 그린다.
+- 저장은 **서버가 성공한 뒤에만** 화면에 반영한다(거짓 성공 금지).
+- 입력은 Form validator로 검사하고, 규칙은 `RateValidators`처럼 테스트할 수 있게 뺀다.
+- 애니메이션은 "왜 움직이는지" 한 문장이 있어야 하고, `MediaQuery.maybeDisableAnimationsOf`가 true면 끈다.
+- 버튼에는 글자 또는 tooltip이 있어야 한다(스크린 리더). `Semantics(excludeSemantics: true)`로 버튼을 감싸지 않는다(탭 동작이 사라짐).
+- 레이아웃은 창 너비(840 기준)로 분기한다.
+- 끝나면 `flutter analyze`(오류 · 경고 0) · `flutter test` 통과를 확인한다.
+
+## 하지 말 것 (MUST NOT)
+- Firebase(Auth · Firestore 등) 사용 금지. 서버는 json-server.
+- 로그인 · 결제 · 실제 개인정보 · 위치 권한 금지. 날씨는 서울 고정 좌표.
+- 다크패턴 금지: 버튼 크기 차별, 평가 조르기, 이유 없이 미리 선택하기, 가입 강제.
+- LLM API 호출 금지(AI 기능 없음). 추천 이유는 db.json의 준비된 데이터.
+- `pubspec.yaml`에 패키지를 더하기 전에 이유를 말하고 사람에게 확인받는다. (지금: `http`, `provider`)
+
+## 커밋 규칙
+- 빌드가 성공할 때마다 커밋한다: analyze · test · build OK → 커밋 → `docs/progress.md`에 한 줄.
+- 커밋 메시지: `무엇 — 왜` + 본문에 `AI: 수용/수정/폐기 + 이유` (예: `AI: 수정 — 낙관적 업데이트를 저장 성공 후 반영으로`).
+- AI에게 맡긴 일은 `docs/prompt-log.md`에 번호를 붙여 적는다.
+- 제출: 마지막 빌드 성공 커밋에 `git tag v2.0`.
