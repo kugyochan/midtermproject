@@ -1,7 +1,7 @@
 # 포트폴리오 — Nextwatch v2
 
 **찬 · 연세대학교 글로벌인재대학 · GAI3008-01 응용모바일프로그래밍 기말 (개인, 2026-2)**
-저장소: https://github.com/kugyochan/midtermproject (태그 `v2.0`) · 발표 영상: (YouTube 링크)
+저장소: https://github.com/kugyochan/midtermproject (태그 `v2.0`) · 발표 영상: https://youtu.be/VW8Isaxd30E
 
 <img src="store/store_1.png" width="220"> <img src="images/final/f_filled.png" width="220"> <img src="images/final/c_history_new.png" width="220">
 

@@ -114,7 +114,7 @@ flutter test         # 11개 통과
 ## 7. 알리기
 
 - 스토어 페이지: [docs/store.md](docs/store.md) · 이미지 `docs/store/store_1~3.png`
-- 발표 영상 (6분 이내, 일부 공개): (YouTube 링크 넣기)
+- 발표 영상 (6분 이내, 일부 공개): https://youtu.be/VW8Isaxd30E
 - 발표 자료: `docs/발표자료_기말.pdf`
 
 ## 8. 중간고사 → 기말
